@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Handcrafted Collective</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <div class="logo">The Handcrafted Collective</div>
+        <nav>
+            <a href="index.html" class="active">Shop</a>
+            <a href="about.html">Our Story</a>
+        </nav>
+        <button class="cart-icon" id="cart-toggle" aria-label="Open cart">
+            🛒 <span class="cart-badge" id="cart-count">0</span>
+        </button>
+    </header>
+
+    <div class="cart-overlay" id="cart-overlay"></div>
+    <aside class="cart-sidebar" id="cart-sidebar" aria-label="Shopping cart">
+        <div class="cart-header">
+            <h2>Your Cart</h2>
+            <button class="cart-close" id="cart-close" aria-label="Close cart">✕</button>
+        </div>
+        <div class="cart-items" id="cart-items"></div>
+        <div class="cart-footer" id="cart-footer"></div>
+    </aside>
+
+    <main>
+        <section class="hero">
+            <p class="hero-eyebrow">Handmade in India</p>
+            <h1>Artisanal Goods &amp; Craft Kits</h1>
+            <p>Made with care, designed for you.</p>
+        </section>
+        <section class="products" id="product-grid" aria-label="Products"></section>
+    </main>
+
+    <footer>
+        <p>&copy; 2026 The Handcrafted Collective. Based in Bengaluru.</p>
+    </footer>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,207 @@
+const products = [
+    {
+        id: 1,
+        name: "Hand-Knit Cotton Tote Bag",
+        price: 850,
+        tag: "Bestseller",
+        image: "images/tote-bag.jpg",
+        description: "Handwoven from 100% organic cotton with natural dyes."
+    },
+    {
+        id: 2,
+        name: "Custom Beaded Phone Charm",
+        price: 250,
+        tag: "Custom Order",
+        image: "images/phone-charm.jpg",
+        description: "Intricate beadwork, customizable in your choice of colors."
+    },
+    {
+        id: 3,
+        name: "Embroidered  Kurti",
+        price: 1200,
+        tag: "New Arrival",
+        image: "images/kurti.jpg",
+        description: "Traditional embroidery on soft, breathable cotton fabric."
+    },
+    {
+        id: 4,
+        name: "Macramé Wall Hanging",
+        price: 650,
+        tag: "Handmade",
+        image: "images/macrame.jpg",
+        description: "Boho-style wall décor knotted by hand using natural cotton rope."
+    },
+    {
+        id: 5,
+        name: "Crochet Bucket Hat",
+        price: 480,
+        tag: "Limited",
+        image: "images/crochet-hat.jpg",
+        description: "Lightweight summer hat crocheted in pastel cotton yarn."
+    }
+];
+
+function getCart() {
+    try { return JSON.parse(localStorage.getItem('cart')) || []; }
+    catch { return []; }
+}
+
+function saveCart(cart) {
+    localStorage.setItem('cart', JSON.stringify(cart));
+}
+
+function cartTotal(cart) {
+    return cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+}
+
+function cartCount(cart) {
+    return cart.reduce((sum, item) => sum + item.quantity, 0);
+}
+
+function addToCart(productId) {
+    const product = products.find(p => p.id === productId);
+    if (!product) return;
+
+    const cart = getCart();
+    const existing = cart.find(item => item.id === productId);
+    if (existing) {
+        existing.quantity++;
+    } else {
+        cart.push({ id: product.id, name: product.name, price: product.price, image: product.image, quantity: 1 });
+    }
+
+    saveCart(cart);
+    updateCartDisplay();
+    showToast(`${product.name} added to cart!`);
+}
+
+function removeFromCart(productId) {
+    saveCart(getCart().filter(item => item.id !== productId));
+    updateCartDisplay();
+    renderCartSidebar();
+}
+
+function changeQuantity(productId, delta) {
+    const cart = getCart();
+    const item = cart.find(i => i.id === productId);
+    if (!item) return;
+    item.quantity += delta;
+    if (item.quantity <= 0) { removeFromCart(productId); return; }
+    saveCart(cart);
+    updateCartDisplay();
+    renderCartSidebar();
+}
+
+function updateCartDisplay() {
+    const count = cartCount(getCart());
+    document.querySelectorAll('#cart-count').forEach(el => {
+        el.textContent = count;
+        el.classList.toggle('has-items', count > 0);
+    });
+}
+
+function renderCartSidebar() {
+    const cart = getCart();
+    const itemsEl = document.getElementById('cart-items');
+    const footerEl = document.getElementById('cart-footer');
+    if (!itemsEl) return;
+
+    if (cart.length === 0) {
+        itemsEl.innerHTML = '<p class="cart-empty">Your cart is empty.</p>';
+        footerEl.innerHTML = '';
+        return;
+    }
+
+    itemsEl.innerHTML = cart.map(item => `
+        <div class="cart-item">
+            <img class="cart-item-img" src="${item.image}" alt="${item.name}" loading="lazy">
+            <div class="cart-item-info">
+                <p class="cart-item-name">${item.name}</p>
+                <p class="cart-item-price">₹${item.price.toLocaleString('en-IN')}</p>
+            </div>
+            <div class="cart-item-controls">
+                <button aria-label="Decrease quantity" data-action="decrease" data-id="${item.id}">−</button>
+                <span>${item.quantity}</span>
+                <button aria-label="Increase quantity" data-action="increase" data-id="${item.id}">+</button>
+            </div>
+            <button class="cart-item-remove" aria-label="Remove ${item.name}" data-action="remove" data-id="${item.id}">✕</button>
+        </div>
+    `).join('');
+
+    footerEl.innerHTML = `
+        <div class="cart-total">
+            <span>Total</span>
+            <span>₹${cartTotal(cart).toLocaleString('en-IN')}</span>
+        </div>
+        <button class="checkout-btn">Proceed to Checkout</button>
+    `;
+}
+
+function openCart() {
+    document.getElementById('cart-sidebar')?.classList.add('open');
+    document.getElementById('cart-overlay')?.classList.add('open');
+    renderCartSidebar();
+}
+
+function closeCart() {
+    document.getElementById('cart-sidebar')?.classList.remove('open');
+    document.getElementById('cart-overlay')?.classList.remove('open');
+}
+
+let toastTimer;
+function showToast(message) {
+    const toast = document.getElementById('toast');
+    if (!toast) return;
+    toast.textContent = message;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2500);
+}
+
+function renderProducts() {
+    const grid = document.getElementById('product-grid');
+    if (!grid) return;
+    grid.innerHTML = products.map(product => `
+        <div class="product-card">
+            <div class="product-image">
+                <img src="${product.image}" alt="${product.name}" loading="lazy">
+                <span class="product-tag">${product.tag}</span>
+            </div>
+            <div class="product-body">
+                <h3>${product.name}</h3>
+                <p class="product-desc">${product.description}</p>
+                <div class="product-footer">
+                    <span class="price">₹${product.price.toLocaleString('en-IN')}</span>
+                    <button class="add-to-cart" data-id="${product.id}">Add to Cart</button>
+                </div>
+            </div>
+        </div>
+    `).join('');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    updateCartDisplay();
+    renderProducts();
+
+    document.getElementById('product-grid')?.addEventListener('click', e => {
+        const btn = e.target.closest('.add-to-cart[data-id]');
+        if (btn) addToCart(Number(btn.dataset.id));
+    });
+
+    document.getElementById('cart-items')?.addEventListener('click', e => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        const id = Number(btn.dataset.id);
+        if (btn.dataset.action === 'increase') changeQuantity(id, 1);
+        else if (btn.dataset.action === 'decrease') changeQuantity(id, -1);
+        else if (btn.dataset.action === 'remove') removeFromCart(id);
+    });
+
+    document.getElementById('cart-toggle')?.addEventListener('click', openCart);
+    document.getElementById('cart-close')?.addEventListener('click', closeCart);
+    document.getElementById('cart-overlay')?.addEventListener('click', closeCart);
+
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') closeCart();
+    });
+});
