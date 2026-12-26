@@ -10,18 +10,18 @@
     <header>
         <div class="logo">The Handcrafted Collective</div>
         <nav>
-            <a href="index.html" class="active">Shop</a>
+            <a href="index.html" class="active" aria-current="page">Shop</a>
             <a href="about.html">Our Story</a>
         </nav>
-        <button class="cart-icon" id="cart-toggle" aria-label="Open cart">
+        <button class="cart-icon" id="cart-toggle" aria-label="Open cart, 0 items" aria-haspopup="dialog" aria-controls="cart-sidebar" aria-expanded="false">
             🛒 <span class="cart-badge" id="cart-count">0</span>
         </button>
     </header>
 
-    <div class="cart-overlay" id="cart-overlay"></div>
-    <aside class="cart-sidebar" id="cart-sidebar" aria-label="Shopping cart">
+    <div class="cart-overlay" id="cart-overlay" aria-hidden="true"></div>
+    <aside class="cart-sidebar" id="cart-sidebar" role="dialog" aria-modal="true" aria-labelledby="cart-title" aria-hidden="true" inert>
         <div class="cart-header">
-            <h2>Your Cart</h2>
+            <h2 id="cart-title">Your Cart</h2>
             <button class="cart-close" id="cart-close" aria-label="Close cart">✕</button>
         </div>
         <div class="cart-items" id="cart-items"></div>

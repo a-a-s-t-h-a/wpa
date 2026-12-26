@@ -10,25 +10,76 @@ const script = fs.readFileSync(path.join(__dirname, 'script.js'), 'utf8');
 // doubles. No copied cart implementation, network, or third-party packages.
 function setup({ stored = null, readFails = false, writeFails = false } = {}) {
     const elements = new Map();
+    let activeElement;
     function element(id) {
         if (elements.has(id)) return elements.get(id);
         const classes = new Set();
         const handlers = new Map();
+        const attributes = new Map();
         const el = {
-            innerHTML: '',
+            _html: '',
+            children: [],
+            dataset: {},
+            inert: id === 'cart-sidebar',
+            isConnected: true,
             textContent: '',
             classes,
             classList: {
                 add(name) { classes.add(name); },
                 remove(name) { classes.delete(name); },
+                contains(name) { return classes.has(name); },
                 toggle(name, enabled) {
                     if (enabled) classes.add(name);
                     else classes.delete(name);
                 }
             },
+            setAttribute(name, value) { attributes.set(name, value); },
+            getAttribute(name) { return attributes.get(name); },
+            removeAttribute(name) { attributes.delete(name); },
+            contains(child) { return child === this || this.children.includes(child); },
+            focus() { activeElement = this; },
+            get innerHTML() { return this._html; },
+            set innerHTML(value) {
+                this._html = value;
+                for (const child of this.children) {
+                    child.isConnected = false;
+                    if (activeElement === child) activeElement = element('body');
+                }
+                this.children = [];
+                if (id === 'cart-items' || id === 'cart-footer') {
+                    for (const match of value.matchAll(/<button\b([^>]*)>/g)) {
+                        const data = match[1];
+                        const child = {
+                            dataset: {
+                                action: data.match(/data-action="([^"]+)"/)?.[1],
+                                id: data.match(/data-id="([^"]+)"/)?.[1]
+                            },
+                            disabled: /\bdisabled\b/.test(data),
+                            isConnected: true,
+                            focus() { activeElement = this; }
+                        };
+                        this.children.push(child);
+                    }
+                }
+            },
+            querySelectorAll(selector) {
+                if (id === 'cart-sidebar') {
+                    assert.equal(selector, 'button:not([disabled])');
+                    return [element('cart-close'), ...element('cart-items').children, ...element('cart-footer').children]
+                        .filter(child => !child.disabled);
+                }
+                assert.equal(selector, 'button[data-action]:not([disabled])');
+                return this.children.filter(child => !child.disabled);
+            },
+            querySelector(selector) {
+                assert.equal(selector, '.checkout-btn');
+                return this.children[0];
+            },
             addEventListener(type, listener) { handlers.set(type, listener); },
             fire(type, event) { handlers.get(type)?.(event); }
         };
+        if (id === 'cart-sidebar') attributes.set('aria-hidden', 'true');
+        if (id === 'cart-toggle') attributes.set('aria-expanded', 'false');
         elements.set(id, el);
         return el;
     }
@@ -58,9 +109,12 @@ function setup({ stored = null, readFails = false, writeFails = false } = {}) {
         localStorage: storage,
         document: {
             getElementById: element,
+            get activeElement() { return activeElement; },
+            body: element('body'),
             querySelectorAll(selector) {
-                assert.equal(selector, '#cart-count');
-                return [element('cart-count')];
+                if (selector === '#cart-count') return [element('cart-count')];
+                assert.equal(selector, 'header, main, footer');
+                return ['header', 'main', 'footer'].map(element);
             },
             addEventListener(type, listener) { docHandlers.set(type, listener); }
         },
@@ -75,7 +129,12 @@ function setup({ stored = null, readFails = false, writeFails = false } = {}) {
         element(id).fire('click', { target: { closest: () => ({ dataset }) } });
     }
     const cart = () => JSON.parse(run('JSON.stringify(getCart())'));
-    return { element, click, ready, run, cart, storage, docHandlers };
+    const key = (key, shiftKey = false) => {
+        let prevented = false;
+        docHandlers.get('keydown')({ key, shiftKey, preventDefault() { prevented = true; } });
+        return prevented;
+    };
+    return { element, click, ready, run, cart, storage, docHandlers, key, focused: () => activeElement };
 }
 
 test('invalid JSON, primitives, and non-array cart data load as an empty cart', () => {
@@ -204,4 +263,68 @@ test('a read failure after a successful read keeps the last known cart', () => {
     app.click('cart-items', { id: '3', action: 'increase' });
     assert.equal(app.element('cart-count').textContent, 3);
     assert.match(app.element('cart-footer').innerHTML, /₹3,600/);
+});
+
+test('both pages expose a closed modal, correct current navigation and a labelled cart opener', () => {
+    for (const page of ['index.html', 'about.html']) {
+        const html = fs.readFileSync(path.join(__dirname, page), 'utf8');
+        assert.match(html, /id="cart-toggle"[^>]*aria-haspopup="dialog"[^>]*aria-controls="cart-sidebar"[^>]*aria-expanded="false"/);
+        assert.match(html, /id="cart-sidebar"[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-labelledby="cart-title"[^>]*aria-hidden="true" inert/);
+        assert.match(html, /id="cart-title">Your Cart/);
+        assert.equal((html.match(/aria-current="page"/g) || []).length, 1);
+    }
+});
+
+test('drawer opens with focus inside, traps Tab, and restores focus on Escape or overlay dismissal', () => {
+    const app = setup({ stored: JSON.stringify([{ id: 1, quantity: 1 }]) });
+    app.ready();
+    assert.equal(app.element('cart-toggle').getAttribute('aria-label'), 'Open cart, 1 item');
+    assert.equal(app.element('cart-sidebar').inert, true);
+    assert.equal(app.key('Escape'), false);
+    const toggle = app.element('cart-toggle');
+    toggle.focus();
+    app.click('cart-toggle');
+    assert.equal(app.focused(), app.element('cart-close'));
+    assert.equal(app.element('cart-sidebar').inert, false);
+    assert.equal(app.element('cart-sidebar').getAttribute('aria-hidden'), undefined);
+    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(app.element('body').classes.has('cart-open'), true);
+    for (const id of ['header', 'main', 'footer']) assert.equal(app.element(id).inert, true);
+    assert.equal(app.key('Tab', true), true);
+    assert.equal(app.focused(), app.element('cart-footer').children[0]);
+    assert.equal(app.key('Tab'), true);
+    assert.equal(app.focused(), app.element('cart-close'));
+    assert.equal(app.key('Tab'), false);
+    assert.equal(app.key('Escape'), true);
+    assert.equal(app.focused(), toggle);
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(app.element('cart-sidebar').inert, true);
+    assert.equal(app.element('cart-sidebar').getAttribute('aria-hidden'), 'true');
+    assert.equal(app.element('body').classes.has('cart-open'), false);
+    for (const id of ['header', 'main', 'footer']) assert.equal(app.element(id).inert, false);
+    app.click('cart-toggle');
+    app.click('cart-overlay');
+    assert.equal(app.focused(), toggle);
+});
+
+test('cart control focus survives rerender, skips a disabled quantity button, and falls back after removal', () => {
+    const app = setup({ stored: JSON.stringify([{ id: 1, quantity: 998 }, { id: 2, quantity: 1 }]) });
+    app.ready();
+    app.element('cart-toggle').focus();
+    app.click('cart-toggle');
+    const find = (id, action) => app.element('cart-items').children.find(c => c.dataset.id === id && c.dataset.action === action);
+    find('1', 'increase').focus();
+    app.click('cart-items', { id: '1', action: 'increase' });
+    assert.equal(find('1', 'increase').disabled, true);
+    assert.equal(app.focused(), find('1', 'decrease'));
+    app.click('cart-items', { id: '1', action: 'decrease' });
+    assert.equal(app.focused(), find('1', 'decrease'));
+    find('1', 'remove').focus();
+    app.click('cart-items', { id: '1', action: 'remove' });
+    assert.equal(app.focused(), find('2', 'decrease'));
+    app.click('cart-items', { id: '2', action: 'decrease' });
+    assert.equal(app.focused(), app.element('cart-close'));
+    assert.equal(app.element('cart-toggle').getAttribute('aria-label'), 'Open cart, 0 items');
+    assert.equal(app.key('Tab'), true);
+    assert.equal(app.focused(), app.element('cart-close'));
 });

@@ -157,17 +157,28 @@ function updateCartDisplay() {
         el.textContent = count;
         el.classList.toggle('has-items', count > 0);
     });
+    document.getElementById('cart-toggle')?.setAttribute(
+        'aria-label', `Open cart, ${count} ${count === 1 ? 'item' : 'items'}`
+    );
 }
 
 function renderCartSidebar() {
     const cart = getCart();
     const itemsEl = document.getElementById('cart-items');
     const footerEl = document.getElementById('cart-footer');
-    if (!itemsEl) return;
+    if (!itemsEl || !footerEl) return;
+
+    // Replacing innerHTML would otherwise drop keyboard focus to the page.
+    const active = document.activeElement;
+    const focusedAction = itemsEl.contains(active) && active.dataset?.action
+        ? { action: active.dataset.action, id: active.dataset.id }
+        : null;
+    const focusedCheckout = footerEl.contains(active);
 
     if (cart.length === 0) {
         itemsEl.innerHTML = '<p class="cart-empty">Your cart is empty.</p>';
         footerEl.innerHTML = '';
+        if (focusedAction || focusedCheckout) document.getElementById('cart-close')?.focus();
         return;
     }
 
@@ -179,9 +190,9 @@ function renderCartSidebar() {
                 <p class="cart-item-price">₹${item.price.toLocaleString('en-IN')}</p>
             </div>
             <div class="cart-item-controls">
-                <button aria-label="Decrease quantity" data-action="decrease" data-id="${item.id}">−</button>
+                <button aria-label="Decrease quantity of ${item.name}" data-action="decrease" data-id="${item.id}">−</button>
                 <span>${item.quantity}</span>
-                <button aria-label="Increase quantity" data-action="increase" data-id="${item.id}"${item.quantity >= MAX_CART_QUANTITY ? ' disabled' : ''}>+</button>
+                <button aria-label="Increase quantity of ${item.name}" data-action="increase" data-id="${item.id}"${item.quantity >= MAX_CART_QUANTITY ? ' disabled' : ''}>+</button>
             </div>
             <button class="cart-item-remove" aria-label="Remove ${item.name}" data-action="remove" data-id="${item.id}">✕</button>
         </div>
@@ -194,17 +205,70 @@ function renderCartSidebar() {
         </div>
         <button class="checkout-btn">Proceed to Checkout</button>
     `;
+
+    if (focusedAction) {
+        const controls = Array.from(itemsEl.querySelectorAll('button[data-action]:not([disabled])'));
+        const next = controls.find(btn => btn.dataset.id === focusedAction.id && btn.dataset.action === focusedAction.action)
+            || controls.find(btn => btn.dataset.id === focusedAction.id)
+            || controls[0]
+            || document.getElementById('cart-close');
+        next?.focus();
+    } else if (focusedCheckout) {
+        footerEl.querySelector('.checkout-btn')?.focus();
+    }
 }
 
 function openCart() {
-    document.getElementById('cart-sidebar')?.classList.add('open');
+    const sidebar = document.getElementById('cart-sidebar');
+    const toggle = document.getElementById('cart-toggle');
+    if (!sidebar || sidebar.classList.contains('open')) return;
+
+    sidebar.inert = false;
+    sidebar.removeAttribute('aria-hidden');
+    sidebar.classList.add('open');
     document.getElementById('cart-overlay')?.classList.add('open');
+    toggle?.setAttribute('aria-expanded', 'true');
+    document.body.classList.add('cart-open');
     renderCartSidebar();
+    document.getElementById('cart-close')?.focus();
+    document.querySelectorAll('header, main, footer').forEach(el => { el.inert = true; });
 }
 
 function closeCart() {
-    document.getElementById('cart-sidebar')?.classList.remove('open');
+    const sidebar = document.getElementById('cart-sidebar');
+    const toggle = document.getElementById('cart-toggle');
+    if (!sidebar?.classList.contains('open')) return;
+
+    document.querySelectorAll('header, main, footer').forEach(el => { el.inert = false; });
+    document.body.classList.remove('cart-open');
+    toggle?.setAttribute('aria-expanded', 'false');
+    // Move focus out before hiding the dialog from assistive technology.
+    toggle?.focus();
+
+    sidebar.inert = true;
+    sidebar.setAttribute('aria-hidden', 'true');
+    sidebar.classList.remove('open');
     document.getElementById('cart-overlay')?.classList.remove('open');
+}
+
+function handleCartKeydown(event) {
+    const sidebar = document.getElementById('cart-sidebar');
+    if (!sidebar?.classList.contains('open')) return;
+    if (event.key === 'Escape') {
+        event.preventDefault();
+        closeCart();
+    } else if (event.key === 'Tab') {
+        const controls = Array.from(sidebar.querySelectorAll('button:not([disabled])'));
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (!first) return;
+
+        const active = document.activeElement;
+        if (!controls.includes(active) || (event.shiftKey && active === first) || (!event.shiftKey && active === last)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus();
+        }
+    }
 }
 
 let toastTimer;
@@ -260,7 +324,5 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('cart-close')?.addEventListener('click', closeCart);
     document.getElementById('cart-overlay')?.addEventListener('click', closeCart);
 
-    document.addEventListener('keydown', e => {
-        if (e.key === 'Escape') closeCart();
-    });
+    document.addEventListener('keydown', handleCartKeydown);
 });

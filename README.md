@@ -7,7 +7,8 @@ A university e-commerce front-end prototype for artisan goods and craft kits, bu
 - Product cards generated from a JavaScript catalogue, with images, product descriptions and INR pricing.
 - Cart drawer with add, remove, and increment/decrement quantity controls; total price and item count update as the cart changes.
 - Cart data persists across page reloads when localStorage is available; when storage is blocked, the cart remains usable for the current page visit.
-- Shop and Our Story pages, accessible labels on interactive controls, Escape-key cart dismissal and status toast messages.
+- Shop and Our Story pages, a keyboard-accessible modal cart with labelled controls, focus restoration, Escape-key dismissal and status toast messages.
+- The cart drawer excludes the background page while open; quantity and removal updates preserve usable focus.
 
 This is an academic front-end prototype, not a live commerce service. The checkout button is a UI placeholder; there is no payment, authentication, inventory service or order processing backend.
 
@@ -51,7 +52,7 @@ Run from the project root with Node.js 18 or later (no dependency installation):
 node --test cart.test.cjs
 ```
 
-The tests execute the actual browser script in an isolated Node.js context with minimal DOM and localStorage doubles. They cover cart operations and reload, stored-state validation, duplicate and excessive quantities, canonical display fields and prices, and fallback after storage read and write failures. These are logic and rendering regression tests, not end-to-end browser layout or accessibility tests; use the manual checklist below for the latter.
+The tests execute the actual browser script in an isolated Node.js context with minimal DOM and localStorage doubles. They cover cart operations and reload, stored-state validation, duplicate and excessive quantities, canonical display fields and prices, fallback after storage failures, and dialog semantics and focus management on opening, closing and cart updates. These are logic and rendering regression tests, not end-to-end browser layout or assistive-technology tests; use the manual checklist below for the latter.
 
 ## Manual verification checklist
 
@@ -59,13 +60,15 @@ The tests execute the actual browser script in an isolated Node.js context with 
 - Add one product twice; verify cart count, quantity and total.
 - Change quantity and remove the product; check that the empty-cart state appears.
 - Add items, reload, and confirm the cart persists when storage is enabled.
-- Check navigation to Our Story and back; open/close the drawer with buttons, overlay and Escape.
-- Review mobile layout and keyboard access.
+- Check navigation to Our Story and back; open/close the drawer with buttons, overlay and Escape on both pages.
+- Using only the keyboard, verify closed cart controls are skipped; open the drawer, confirm focus is placed on Close, cycle through controls with Tab and Shift+Tab, then dismiss it and verify focus returns to the cart button.
+- While the drawer is open, increase/decrease a quantity, remove an item and remove the final item. Confirm focus stays on an available control.
+- Review mobile layout and reduced-motion behavior.
 
 ## Next improvements
 
 - Separate cart state and rendering into modules if the prototype grows.
-- Improve keyboard focus management in the cart drawer and add a CI check.
+- Add CI and browser-level accessibility checks.
 - Add a real backend only if extending the prototype beyond coursework.
 
-Portfolio maintenance (documentation, cart storage resilience and regression tests) was developed with AI assistance. The original coursework and its visual design remain intact.
+Portfolio maintenance (documentation, cart storage resilience, keyboard accessibility and regression tests) was developed with AI assistance. The original coursework and its visual design remain intact.
