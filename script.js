@@ -41,13 +41,68 @@ const products = [
     }
 ];
 
+const MAX_CART_QUANTITY = 999;
+let memoryCart = [];
+let storageAvailable = true;
+
+// Storage is untrusted. Only accept catalogue IDs and positive whole quantities;
+// reconstruct all display fields and prices from the application's catalogue.
+function normalizeCart(cart) {
+    if (!Array.isArray(cart)) return [];
+
+    const items = new Map();
+    for (const entry of cart) {
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+        const product = products.find(p => p.id === entry.id);
+        if (!product || !Number.isSafeInteger(entry.quantity) || entry.quantity <= 0) continue;
+
+        const quantity = Math.min(entry.quantity, MAX_CART_QUANTITY);
+        const existing = items.get(product.id);
+        if (existing) {
+            existing.quantity = Math.min(existing.quantity + quantity, MAX_CART_QUANTITY);
+        } else {
+            items.set(product.id, {
+                id: product.id,
+                name: product.name,
+                price: product.price,
+                image: product.image,
+                quantity
+            });
+        }
+    }
+    return Array.from(items.values());
+}
+
 function getCart() {
-    try { return JSON.parse(localStorage.getItem('cart')) || []; }
-    catch { return []; }
+    if (!storageAvailable) return normalizeCart(memoryCart);
+
+    let stored;
+    try {
+        stored = localStorage.getItem('cart');
+    } catch {
+        storageAvailable = false;
+        return normalizeCart(memoryCart);
+    }
+
+    try {
+        memoryCart = normalizeCart(JSON.parse(stored));
+    } catch {
+        memoryCart = [];
+    }
+    return normalizeCart(memoryCart);
 }
 
 function saveCart(cart) {
-    localStorage.setItem('cart', JSON.stringify(cart));
+    memoryCart = normalizeCart(cart);
+    if (!storageAvailable) return;
+
+    try {
+        localStorage.setItem('cart', JSON.stringify(memoryCart));
+    } catch {
+        // Do not read stale persisted data after a failed write. The cart stays
+        // usable for the rest of this page visit, even without browser storage.
+        storageAvailable = false;
+    }
 }
 
 function cartTotal(cart) {
@@ -65,6 +120,10 @@ function addToCart(productId) {
     const cart = getCart();
     const existing = cart.find(item => item.id === productId);
     if (existing) {
+        if (existing.quantity >= MAX_CART_QUANTITY) {
+            showToast(`Maximum quantity is ${MAX_CART_QUANTITY} per product.`);
+            return;
+        }
         existing.quantity++;
     } else {
         cart.push({ id: product.id, name: product.name, price: product.price, image: product.image, quantity: 1 });
@@ -85,7 +144,7 @@ function changeQuantity(productId, delta) {
     const cart = getCart();
     const item = cart.find(i => i.id === productId);
     if (!item) return;
-    item.quantity += delta;
+    item.quantity = Math.min(item.quantity + delta, MAX_CART_QUANTITY);
     if (item.quantity <= 0) { removeFromCart(productId); return; }
     saveCart(cart);
     updateCartDisplay();
@@ -122,7 +181,7 @@ function renderCartSidebar() {
             <div class="cart-item-controls">
                 <button aria-label="Decrease quantity" data-action="decrease" data-id="${item.id}">−</button>
                 <span>${item.quantity}</span>
-                <button aria-label="Increase quantity" data-action="increase" data-id="${item.id}">+</button>
+                <button aria-label="Increase quantity" data-action="increase" data-id="${item.id}"${item.quantity >= MAX_CART_QUANTITY ? ' disabled' : ''}>+</button>
             </div>
             <button class="cart-item-remove" aria-label="Remove ${item.name}" data-action="remove" data-id="${item.id}">✕</button>
         </div>
