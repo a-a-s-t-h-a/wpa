@@ -85,6 +85,7 @@ function setup({ stored = null, readFails = false, writeFails = false } = {}) {
     }
 
     const docHandlers = new Map();
+    const windowHandlers = new Map();
     const storage = {
         value: stored,
         reads: 0,
@@ -107,6 +108,7 @@ function setup({ stored = null, readFails = false, writeFails = false } = {}) {
 
     const context = vm.createContext({
         localStorage: storage,
+        window: { addEventListener(type, listener) { windowHandlers.set(type, listener); } },
         document: {
             getElementById: element,
             get activeElement() { return activeElement; },
@@ -134,7 +136,11 @@ function setup({ stored = null, readFails = false, writeFails = false } = {}) {
         docHandlers.get('keydown')({ key, shiftKey, preventDefault() { prevented = true; } });
         return prevented;
     };
-    return { element, click, ready, run, cart, storage, docHandlers, key, focused: () => activeElement };
+    function storageChange(key, value, area = storage) {
+        if (area === storage && (key === 'cart' || key === null)) storage.value = value;
+        windowHandlers.get('storage')?.({ key, storageArea: area, newValue: value });
+    }
+    return { element, click, ready, run, cart, storage, docHandlers, key, storageChange, focused: () => activeElement };
 }
 
 test('invalid JSON, primitives, and non-array cart data load as an empty cart', () => {
@@ -327,4 +333,47 @@ test('cart control focus survives rerender, skips a disabled quantity button, an
     assert.equal(app.element('cart-toggle').getAttribute('aria-label'), 'Open cart, 0 items');
     assert.equal(app.key('Tab'), true);
     assert.equal(app.focused(), app.element('cart-close'));
+});
+
+test('cross-tab updates refresh the badge, open drawer and total while preserving focus', () => {
+    const app = setup({ stored: JSON.stringify([{ id: 1, quantity: 1 }]) });
+    app.ready();
+    app.click('cart-toggle');
+    app.element('cart-items').children[1].focus();
+    app.storageChange('cart', JSON.stringify([{ id: 1, quantity: 3 }, { id: 2, quantity: 2 }]));
+    assert.equal(app.element('cart-count').textContent, 5);
+    assert.equal(app.element('cart-toggle').getAttribute('aria-label'), 'Open cart, 5 items');
+    assert.match(app.element('cart-footer').innerHTML, /₹3,050/);
+    assert.equal(app.focused().dataset.action, 'increase');
+    assert.equal(app.focused().dataset.id, '1');
+    assert.equal(app.storage.writes, 0);
+    app.storageChange(null, null);
+    assert.equal(app.element('cart-count').textContent, 0);
+    assert.match(app.element('cart-items').innerHTML, /Your cart is empty/);
+    assert.equal(app.focused(), app.element('cart-close'));
+});
+
+test('closed cart badge syncs without rendering a hidden drawer or reacting to unrelated storage', () => {
+    const app = setup();
+    app.ready();
+    const reads = app.storage.reads;
+    app.storageChange('theme', 'dark');
+    app.storageChange('cart', '[]', {});
+    assert.equal(app.storage.reads, reads);
+    app.storageChange('cart', JSON.stringify([{ id: 3, quantity: 2 }]));
+    assert.equal(app.element('cart-count').textContent, 2);
+    assert.equal(app.element('cart-items').innerHTML, '');
+    app.click('cart-toggle');
+    assert.match(app.element('cart-footer').innerHTML, /₹2,400/);
+});
+
+test('a storage event cannot overwrite the in-memory cart after a failed write', () => {
+    const app = setup({ writeFails: true });
+    app.ready();
+    app.click('product-grid', { id: '2' });
+    const reads = app.storage.reads;
+    app.storageChange('cart', JSON.stringify([{ id: 1, quantity: 5 }]));
+    assert.equal(app.element('cart-count').textContent, 1);
+    assert.equal(app.storage.reads, reads);
+    assert.equal(app.cart()[0].id, 2);
 });

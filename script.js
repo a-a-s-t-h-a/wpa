@@ -302,6 +302,21 @@ function renderProducts() {
     `).join('');
 }
 
+// Other same-origin tabs can change or clear the persisted cart. Refresh
+// from storage rather than trusting an event's value or writing it back.
+function handleCartStorage(event) {
+    if (!storageAvailable || (event.key !== 'cart' && event.key !== null)) return;
+    try {
+        if (event.storageArea !== localStorage) return;
+    } catch {
+        return;
+    }
+    updateCartDisplay();
+    if (document.getElementById('cart-sidebar')?.classList.contains('open')) {
+        renderCartSidebar();
+    }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     updateCartDisplay();
     renderProducts();
@@ -325,4 +340,5 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('cart-overlay')?.addEventListener('click', closeCart);
 
     document.addEventListener('keydown', handleCartKeydown);
+    window.addEventListener('storage', handleCartStorage);
 });

@@ -40,7 +40,7 @@ Open [http://localhost:8000](http://localhost:8000) in your browser. Stop the se
 1. Product interaction requests a change by product ID.
 2. Stored product IDs and quantities are validated against the local catalogue. Unknown IDs and invalid quantities are dropped, duplicate IDs are merged, and quantities are capped at 999 units per product. Names, images and prices always come from the catalogue, rather than stored data.
 3. Cart changes update in-memory state and are serialized to localStorage when available; the same validated state drives the badge, cart items and total.
-4. The next page load restores the stored cart where available. Malformed JSON is treated as an empty cart. If storage reads or writes fail, cart interactions continue in memory until the page is reloaded.
+4. Other open tabs refresh their badges and open cart drawers when the shared cart changes or clears, retaining keyboard focus where possible. The next page load restores the stored cart where available. Malformed JSON is treated as an empty cart. If storage reads or writes fail, cart interactions continue in memory until the page is reloaded.
 
 This validation protects the demo from malformed or tampered stored cart entries; it is not a replacement for backend validation. All data is client-side. With unavailable storage, cart changes are not guaranteed to survive navigation or a reload.
 
@@ -52,7 +52,7 @@ Run from the project root with Node.js 18 or later (no dependency installation):
 node --test cart.test.cjs
 ```
 
-The tests execute the actual browser script in an isolated Node.js context with minimal DOM and localStorage doubles. They cover cart operations and reload, stored-state validation, duplicate and excessive quantities, canonical display fields and prices, fallback after storage failures, and dialog semantics and focus management on opening, closing and cart updates. These are logic and rendering regression tests, not end-to-end browser layout or assistive-technology tests; use the manual checklist below for the latter.
+The tests execute the actual browser script in an isolated Node.js context with minimal DOM and localStorage doubles. They cover cart operations and reload, stored-state validation, duplicate and excessive quantities, canonical display fields and prices, fallback after storage failures, dialog semantics and focus management on opening, closing and cart updates, and cross-tab cart synchronization and storage fallback. These are logic and rendering regression tests, not end-to-end browser layout or assistive-technology tests; use the manual checklist below for the latter.
 
 ## Manual verification checklist
 
@@ -60,6 +60,7 @@ The tests execute the actual browser script in an isolated Node.js context with 
 - Add one product twice; verify cart count, quantity and total.
 - Change quantity and remove the product; check that the empty-cart state appears.
 - Add items, reload, and confirm the cart persists when storage is enabled.
+- Open the shop in two tabs. Edit the cart in one, and confirm the other tab updates its badge, open cart contents and total without a reload; verify focus remains on a usable control.
 - Check navigation to Our Story and back; open/close the drawer with buttons, overlay and Escape on both pages.
 - Using only the keyboard, verify closed cart controls are skipped; open the drawer, confirm focus is placed on Close, cycle through controls with Tab and Shift+Tab, then dismiss it and verify focus returns to the cart button.
 - While the drawer is open, increase/decrease a quantity, remove an item and remove the final item. Confirm focus stays on an available control.
@@ -71,4 +72,4 @@ The tests execute the actual browser script in an isolated Node.js context with 
 - Add CI and browser-level accessibility checks.
 - Add a real backend only if extending the prototype beyond coursework.
 
-Portfolio maintenance (documentation, cart storage resilience, keyboard accessibility and regression tests) was developed with AI assistance. The original coursework and its visual design remain intact.
+Portfolio maintenance (documentation, cart storage resilience, keyboard accessibility, cross-tab cart synchronization and regression tests) was developed with AI assistance. The original coursework and its visual design remain intact.
