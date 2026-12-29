@@ -34,6 +34,7 @@ Open [http://localhost:8000](http://localhost:8000) in your browser. Stop the se
 | `script.js` | Product data, cart logic, rendering and event handlers |
 | `images/` | Product assets |
 | `cart.test.cjs` | Dependency-free cart regression tests |
+| `.github/workflows/cart-regression.yml` | GitHub Actions regression checks |
 
 ## Cart state flow
 
@@ -54,6 +55,8 @@ node --test cart.test.cjs
 
 The tests execute the actual browser script in an isolated Node.js context with minimal DOM and localStorage doubles. They cover cart operations and reload, stored-state validation, duplicate and excessive quantities, canonical display fields and prices, fallback after storage failures, dialog semantics and focus management on opening, closing and cart updates, and cross-tab cart synchronization and storage fallback. These are logic and rendering regression tests, not end-to-end browser layout or assistive-technology tests; use the manual checklist below for the latter.
 
+The [Cart regression tests workflow](https://github.com/a-a-s-t-h-a/wpa/actions/workflows/cart-regression.yml) runs the same tests and checks `script.js` syntax on Node.js 22 and 24 for pushes and pull requests targeting `main`. It can also be run manually from the Actions tab. No package installation is required. The [first hosted run](https://github.com/a-a-s-t-h-a/wpa/actions/runs/52449104078) passed.
+
 ## Manual verification checklist
 
 - Open the shop and confirm each catalogue card is shown.
@@ -69,7 +72,7 @@ The tests execute the actual browser script in an isolated Node.js context with 
 ## Next improvements
 
 - Separate cart state and rendering into modules if the prototype grows.
-- Add CI and browser-level accessibility checks.
+- Add browser-level accessibility checks alongside the automated regression CI.
 - Add a real backend only if extending the prototype beyond coursework.
 
-Portfolio maintenance (documentation, cart storage resilience, keyboard accessibility, cross-tab cart synchronization and regression tests) was developed with AI assistance. The original coursework and its visual design remain intact.
+Portfolio maintenance (documentation, cart storage resilience, keyboard accessibility, cross-tab cart synchronization, regression tests and CI configuration) was developed with AI assistance. The original coursework and its visual design remain intact.
